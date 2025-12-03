@@ -1,106 +1,78 @@
-import os.path
-from datetime import datetime, timedelta
+"""Main script to fetch expense emails and extract transaction data."""
 
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
+from gmail_client import (
+    get_gmail_service,
+    fetch_todays_messages,
+    get_message_metadata,
+    get_message_body
+)
+from claude_client import create_claude_client, extract_transaction_data
 
-# If modifying these scopes, delete the file token.json.
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 
-def get_gmail_service():
-  """Shows basic usage of the Gmail API.
-  Lists the user's Gmail labels.
-  """
-  creds = None
-  # The file token.json stores the user's access and refresh tokens, and is
-  # created automatically when the authorization flow completes for the first
-  # time.
-  if os.path.exists("secret/token.json"):
-    creds = Credentials.from_authorized_user_file("secret/token.json", SCOPES)
-  # If there are no (valid) credentials available, let the user log in.
-  if not creds or not creds.valid:
-    if creds and creds.expired and creds.refresh_token:
-      creds.refresh(Request())
+def display_transaction(metadata, transaction):
+    """Display formatted transaction information."""
+    print("=" * 50)
+    print(f"From    : {metadata['from']}")
+    print(f"Date    : {metadata['date']}")
+    print(f"Subject : {metadata['subject']}")
+    print(f"Snippet : {metadata['snippet']}")
+
+    # Display extracted transaction data
+    amount = transaction.get("amount", {})
+    remark = transaction.get("remark")
+
+    if amount.get("value") is not None:
+        currency = amount.get('currency', '')
+        value = amount.get('value', 'N/A')
+        print(f"Amount  : {currency} {value}")
     else:
-      flow = InstalledAppFlow.from_client_secrets_file(
-          "secret/credentials.json", SCOPES
-      )
-      creds = flow.run_local_server(port=0)
-    # Save the credentials for the next run
-    with open("secret/token.json", "w") as token:
-      token.write(creds.to_json())
+        print("Amount  : Not found")
 
-  service = build("gmail", "v1", credentials=creds)
-  return service
+    if remark:
+        print(f"Remark  : {remark}")
+    else:
+        print("Remark  : Not found")
 
-def build_today_query():
-  """Build gmail search query for today's date + phrases."""
-  # Use local time (e.g Asia/Jakarta)
-  today = datetime.now().date()
-  tomorrow = today + timedelta(days=1)
+    print("=" * 50)
+    print()
 
-  today_str = today.strftime("%Y/%m/%d")
-  tomorrow_str = tomorrow.strftime("%Y/%m/%d")
-
-  # Gmail searh query:
-  #   - phrase match, searching using text
-  #   - date filter, `after:` means today and `before:` means tomorrow (so it's only today)
-  query = (
-    f"\"Kamu telah melakukan transfer\" OR \"Kamu telah membayar\" "
-    f"after:{today_str} before:{tomorrow_str}"
-  )
-
-  return query
-
-def get_message_header(headers, name):
-  """Helper to get a header value by name from Gmail message headers."""
-  for h in headers:
-    if h.get("name", "").lower() == name.lower():
-      return h.get("value", "")
-
-  return ""
 
 def main():
-  service = get_gmail_service()
-  query = build_today_query()
-  print("Using query:", query)
+    """Main execution flow."""
+    # Initialize clients
+    gmail_service = get_gmail_service()
+    claude_client = create_claude_client()
 
-  message_result = service.users().messages().list(
-    userId="me",
-    q=query
-  ).execute()
+    # Fetch today's messages
+    messages = fetch_todays_messages(gmail_service)
 
-  messages = message_result.get("messages", [])
+    if not messages:
+        print("No matching emails found for today.")
+        return
 
-  if not messages:
-    print("No matching emails found for today.")
-    return
+    print(f"Found {len(messages)} message(s):\n")
 
-  print(f"Found {len(messages)} message(s):\n")
+    # Process each message
+    processed_count = 0
+    for msg in messages:
+        message_id = msg["id"]
 
-  for m in messages:
-    msg = service.users().messages().get(
-      userId="me",
-      id=m["id"],
-      format="metadata",
-      metadataHeaders=["Subject", "Date", "From"]
-    ).execute()
+        # Get metadata
+        metadata = get_message_metadata(gmail_service, message_id)
 
-    headers = msg.get("payload", {}).get("headers", [])
-    subject = get_message_header(headers, "Subject")
-    date = get_message_header(headers, "Date")
-    from_ = get_message_header(headers, "From")
-    snippet = msg.get("snippet", "")
+        # Get full body
+        body = get_message_body(gmail_service, message_id)
 
-    print("======================================")
-    print(f"From   : {from_}")
-    print(f"Date   : {date}")
-    print(f"Subject: {subject}")
-    print(f"Snippet: {snippet}")
-    print("======================================\n")
+        # Extract transaction data using Claude
+        transaction = extract_transaction_data(body, claude_client)
+
+        # Display results
+        display_transaction(metadata, transaction)
+
+        processed_count += 1
+
+    print(f"Processed {processed_count} transaction(s).")
+
 
 if __name__ == "__main__":
-  main()
+    main()
