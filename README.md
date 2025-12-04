@@ -18,8 +18,6 @@ This tool automatically tracks your daily expenses by:
 - Daily search for Indonesian banking transaction emails
 - **AI-powered extraction of transaction amounts and descriptions using Claude API**
 - Full message body retrieval and HTML parsing
-- Modular code structure for easy maintenance
-- Searches for phrases: "Kamu telah melakukan transfer" and "Kamu telah membayar"
 
 ### Planned Features
 - Automatic logging to Google Sheets
@@ -41,11 +39,6 @@ This tool automatically tracks your daily expenses by:
 
 ```bash
 pip install -r requirements.txt
-```
-
-Or manually install:
-```bash
-pip install google-auth-oauthlib google-auth google-api-python-client anthropic beautifulsoup4
 ```
 
 ### 2. Configure Gmail API
@@ -150,8 +143,6 @@ query = (
 If you need different Gmail permissions, modify `GMAIL_SCOPES` in `config.py`, then delete `secret/token.json` and re-run.
 
 ## Roadmap
-
-See `docs/issues/claude-api-integration.md` for detailed feature specifications.
 
 **Phase 1** (✓ Completed): Gmail integration and email retrieval
 **Phase 2** (✓ Completed): Claude API integration for transaction extraction
