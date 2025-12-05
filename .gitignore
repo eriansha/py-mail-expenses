@@ -1,2 +1,6 @@
 // credentials and token
-secret/*
+secret/*.txt
+secret/*.json
+
+// cache
+__pycache__
