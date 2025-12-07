@@ -1,6 +1,10 @@
 // credentials and token
 secret/*.txt
 secret/*.json
+.env
 
 // cache
 __pycache__
+
+// backup transaction files (with timestamp prefix)
+backup/*_transactions_backup.json

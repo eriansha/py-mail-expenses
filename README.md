@@ -64,6 +64,38 @@ pip install -r requirements.txt
    export ANTHROPIC_API_KEY="your-api-key-here"
    ```
 
+### 4. Configure Google Sheets API
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable Google Sheets API
+2. Create new OAuth 2.0 credentials (Desktop application) for Sheets
+3. Download credentials and save as `secret/sheets_credentials.json`
+4. Configure environment variables (choose one method):
+
+   **Option A: Using .env file** (Recommended)
+
+   Create a `.env` file in the project root:
+   ```bash
+   SPREADSHEET_ID=your-spreadsheet-id-here
+   SHEET_NAME=Transactions  # Optional, defaults to 'Transactions'
+   COLUMN_DATE=B            # Optional, defaults to 'B'
+   COLUMN_AMOUNT=C          # Optional, defaults to 'C'
+   COLUMN_REMARK=D          # Optional, defaults to 'D'
+   ```
+
+   **Option B: Export environment variables**
+
+   ```bash
+   export SPREADSHEET_ID="your-spreadsheet-id-here"
+   export SHEET_NAME="Transactions"  # Optional, defaults to 'Transactions'
+   export COLUMN_DATE="B"            # Optional, defaults to 'B'
+   export COLUMN_AMOUNT="C"          # Optional, defaults to 'C'
+   export COLUMN_REMARK="D"          # Optional, defaults to 'D'
+   ```
+
+**Finding your Spreadsheet ID**:
+- Open your Google Sheet
+- The ID is in the URL: `https://docs.google.com/spreadsheets/d/{SPREADSHEET_ID}/edit`
+
 ## Usage
 
 Run the script to fetch today's transaction emails:
@@ -97,7 +129,7 @@ The system follows this workflow (see `docs/design/user-diagram.jpeg` for visual
 3. **Script searches Gmail** → Queries emails with specific phrases and today's date
 4. **Emails retrieved** → Fetches full message body with HTML parsing
 5. **AI extraction** → Claude API extracts amount and description from email body
-6. **(Planned) Data storage** → Transaction logged to Google Sheets
+6. **Data storage** → Transactions logged to Google Sheets (columns B, C, D)
 
 ### Architecture
 
@@ -112,8 +144,15 @@ The system follows this workflow (see `docs/design/user-diagram.jpeg` for visual
 - **`claude_client.py`** - Claude API integration
   - `create_claude_client()` - Initialize Anthropic client
   - `extract_transaction_data()` - Extract amount and remark using Claude 3.5 Haiku
+- **`sheets_client.py`** - Google Sheets API integration
+  - `get_sheets_service()` - OAuth2 authentication for Sheets
+  - `parse_email_date()` - Format email date as dd/mm/yyyy
+  - `find_last_row()` - Detect last row with data
+  - `write_transactions()` - Batch write to columns B, C, D
+  - `save_transactions_backup()` - Create JSON backup on failure
 - **`main.py`** - Orchestration
-  - Coordinates Gmail and Claude clients
+  - Coordinates Gmail, Claude, and Sheets clients
+  - Accumulates transactions and batch writes to Sheets
   - Formats and displays results
 
 ### Locale Settings
@@ -142,12 +181,23 @@ query = (
 
 If you need different Gmail permissions, modify `GMAIL_SCOPES` in `config.py`, then delete `secret/token.json` and re-run.
 
+### Changing Column Mapping
+
+To use different columns in your spreadsheet, set the environment variables:
+```bash
+export COLUMN_DATE="A"    # Change date column
+export COLUMN_AMOUNT="B"  # Change amount column
+export COLUMN_REMARK="C"  # Change remark column
+```
+
+The default mapping is B (date), C (amount), D (remark).
+
 ## Roadmap
 
 **Phase 1** (✓ Completed): Gmail integration and email retrieval
 **Phase 2** (✓ Completed): Claude API integration for transaction extraction
-**Phase 3** (Next): Google Sheets integration for automated logging
-**Phase 4**: Enhanced features (categories, multi-language, exports)
+**Phase 3** (✓ Completed): Google Sheets integration for automated logging
+**Phase 4** (Next): Enhanced features (categories, multi-language, exports)
 
 ## Project Structure
 
@@ -157,14 +207,22 @@ If you need different Gmail permissions, modify `GMAIL_SCOPES` in `config.py`, t
 ├── config.py                         # Configuration management
 ├── gmail_client.py                   # Gmail API client
 ├── claude_client.py                  # Claude API client
+├── sheets_client.py                  # Google Sheets API client
 ├── requirements.txt                  # Python dependencies
+├── .env.example                      # Environment variables template
+├── .env                              # Environment variables (gitignored)
 ├── secret/                           # Credentials (gitignored)
-│   ├── credentials.json              # OAuth2 client credentials
-│   ├── token.json                    # User access tokens (auto-generated)
+│   ├── credentials.json              # Gmail OAuth2 credentials
+│   ├── token.json                    # Gmail access tokens (auto-generated)
+│   ├── sheets_credentials.json       # Sheets OAuth2 credentials
+│   ├── sheets_token.json             # Sheets access tokens (auto-generated)
 │   └── anthropic_api_key.txt         # Anthropic API key
+├── backup/                           # Transaction backups (gitignored)
+│   └── *_transactions_backup.json    # Timestamped backup files
 ├── docs/
 │   ├── design/user-diagram.jpeg      # System workflow diagram
-│   └── issues/claude-api-integration.md  # Feature specifications
+│   ├── issues/claude-api-integration.md      # Claude API feature specs
+│   └── issues/google-sheets-integration.md   # Sheets API feature specs
 ├── CLAUDE.md                         # Claude Code guidance
 └── README.md                         # This file
 ```
@@ -172,20 +230,27 @@ If you need different Gmail permissions, modify `GMAIL_SCOPES` in `config.py`, t
 ## Security Notes
 
 - Never commit files in `secret/` directory to version control
-- `credentials.json`, `token.json`, and `anthropic_api_key.txt` contain sensitive authentication data
-- The `.gitignore` is configured to exclude the `secret/` directory
-- API keys should never be hardcoded in source code
+- Never commit `.env` file - it contains sensitive configuration
+- All credential files (`credentials.json`, `token.json`, `sheets_credentials.json`, `sheets_token.json`, `anthropic_api_key.txt`) contain sensitive authentication data
+- The `.gitignore` is configured to exclude the `secret/` directory, `.env` file, and backup JSON files
+- API keys and spreadsheet IDs should never be hardcoded in source code
 
 ## Troubleshooting
 
 **Gmail authentication errors**: Delete `secret/token.json` and re-authenticate
 
+**Sheets authentication errors**: Delete `secret/sheets_token.json` and re-authenticate
+
 **Claude API errors**: Verify `secret/anthropic_api_key.txt` exists and contains valid API key
+
+**Sheets write errors**: Verify `SPREADSHEET_ID` environment variable is set correctly and you have edit access to the spreadsheet
 
 **No emails found**: Check that your bank sends emails matching the search phrases
 
 **Wrong timezone**: Emails are filtered by local system time (currently Asia/Jakarta)
 
 **Transaction extraction shows "Not found"**: The email body may not contain transaction data in expected format, or Claude API failed to parse it
+
+**Backup JSON files created**: This indicates Sheets write failed - check your credentials and spreadsheet ID, then re-run the script
 
 **Missing dependencies**: Run `pip install -r requirements.txt` to install all required packages
