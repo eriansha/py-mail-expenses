@@ -63,7 +63,9 @@ def main():
     transactions = []
 
     # Process each message
-    for msg in messages:
+    # reverse the order because Gmail API does not provide sorting
+    # so it fetch from the latest message
+    for msg in reversed(messages):
         message_id = msg["id"]
 
         # Get metadata
