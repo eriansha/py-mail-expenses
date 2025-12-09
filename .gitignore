@@ -8,3 +8,10 @@ __pycache__
 
 // backup transaction files (with timestamp prefix)
 backup/*_transactions_backup.json
+
+// state files (execution tracking)
+state/*.json
+state/*.lock
+
+// log files
+logs/*.log

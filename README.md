@@ -120,6 +120,112 @@ rm secret/token.json
 python main.py
 ```
 
+## Automated Scheduling
+
+The system includes automated scheduling with catch-up mechanisms to ensure no transactions are missed.
+
+### Features
+
+- **Automatic Execution**: Runs daily at 6 PM (18:00) using macOS launchd
+- **Catch-up Mechanism**: Automatically processes missed dates if system was down
+- **Retry Logic**: Retries failed executions with exponential backoff
+- **Lock Mechanism**: Prevents concurrent executions
+- **State Tracking**: Maintains last successful execution date
+
+### Setup Scheduler (macOS)
+
+```bash
+# Install and start the scheduler
+./setup_scheduler.sh install
+
+# Check status
+./setup_scheduler.sh status
+
+# View logs
+./setup_scheduler.sh logs
+
+# Uninstall
+./setup_scheduler.sh uninstall
+```
+
+### Test Automation
+
+Run comprehensive tests to validate scheduler functionality:
+
+```bash
+# Run all tests
+python3 test_scheduler.py
+
+# Run specific test
+python3 test_scheduler.py TestScheduler.test_missed_multiple_days
+
+# Verbose output
+python3 test_scheduler.py -v
+```
+
+**Test Coverage**:
+- Normal execution (first run)
+- Missed single day catch-up
+- Missed multiple days (5+ days)
+- Concurrent execution prevention
+- State persistence and lock mechanism
+
+### Catch-up Example
+
+If the system is down for 3 days:
+```
+Last execution: Dec 5
+System down: Dec 6-8
+Run on Dec 9 → Automatically processes Dec 6, 7, 8, 9
+```
+
+### Manual Execution
+
+You can still run manually anytime:
+
+```bash
+python main.py
+```
+
+The script will automatically detect and process any missed dates.
+
+### Changing Schedule
+
+Edit `com.user.expense-tracker.plist` to change execution time:
+
+```xml
+<key>StartCalendarInterval</key>
+<dict>
+    <key>Hour</key>
+    <integer>18</integer>  <!-- Change to desired hour (24-hour format) -->
+    <key>Minute</key>
+    <integer>0</integer>
+</dict>
+```
+
+Then restart the scheduler:
+
+```bash
+./setup_scheduler.sh restart
+```
+
+### Monitoring
+
+**View current state**:
+```bash
+cat state/last_execution.json
+```
+
+**View logs**:
+```bash
+tail -f logs/launchd.log
+```
+
+**Check if scheduler is running**:
+```bash
+./setup_scheduler.sh status
+```
+
 ## How It Works
 
 The system follows this workflow (see `docs/design/user-diagram.jpeg` for visual):
@@ -138,7 +244,7 @@ The system follows this workflow (see `docs/design/user-diagram.jpeg` for visual
 - **`config.py`** - Configuration and credential management
 - **`gmail_client.py`** - Gmail API operations
   - `get_gmail_service()` - OAuth2 authentication
-  - `fetch_todays_messages()` - Query emails
+  - `fetch_messages_for_date()` - Query emails for specific date
   - `get_message_body()` - Extract HTML content with class `.body`
   - `get_message_metadata()` - Fetch email headers
 - **`claude_client.py`** - Claude API integration
@@ -150,8 +256,15 @@ The system follows this workflow (see `docs/design/user-diagram.jpeg` for visual
   - `find_last_row()` - Detect last row with data
   - `write_transactions()` - Batch write to columns B, C, D
   - `save_transactions_backup()` - Create JSON backup on failure
+- **`state_manager.py`** - Execution state tracking
+  - `get_last_execution_date()` - Read last processed date
+  - `update_last_execution_date()` - Save processed date
+  - `get_missed_dates()` - Calculate dates to catch up
+  - `acquire_lock()` / `release_lock()` - Prevent concurrent runs
 - **`main.py`** - Orchestration
   - Coordinates Gmail, Claude, and Sheets clients
+  - Implements catch-up logic for missed dates
+  - Retry mechanism with exponential backoff
   - Accumulates transactions and batch writes to Sheets
   - Formats and displays results
 

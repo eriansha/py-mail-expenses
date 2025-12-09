@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.user.expense-tracker</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/ivan/.asdf/shims/python3</string>
+        <string>main.py</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/ivan/Developer/py-mail-expenses</string>
+
+    <!-- Run daily at 6 PM (18:00) -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>18</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+
+    <!-- Logging -->
+    <key>StandardOutPath</key>
+    <string>/Users/ivan/Developer/py-mail-expenses/logs/launchd.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/ivan/Developer/py-mail-expenses/logs/launchd-error.log</string>
+
+    <!-- Environment variables -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/ivan/.asdf/shims:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <!-- Don't run on load (set to true for immediate testing) -->
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>

@@ -36,20 +36,38 @@ def get_gmail_service():
     return service
 
 
-def build_today_query():
-    """Build Gmail search query for today's date + payment phrases."""
-    today = datetime.now().date()
-    tomorrow = today + timedelta(days=1)
+def build_date_query(target_date=None):
+    """Build Gmail search query for specific date + payment phrases.
 
-    today_str = today.strftime("%Y/%m/%d")
-    tomorrow_str = tomorrow.strftime("%Y/%m/%d")
+    Args:
+        target_date: datetime.date object. If None, uses today.
+
+    Returns:
+        Gmail search query string
+    """
+    if target_date is None:
+        target_date = datetime.now().date()
+
+    next_day = target_date + timedelta(days=1)
+
+    date_str = target_date.strftime("%Y/%m/%d")
+    next_day_str = next_day.strftime("%Y/%m/%d")
 
     query = (
         f'"Kamu telah melakukan transfer" OR "Kamu telah membayar" '
-        f'after:{today_str} before:{tomorrow_str}'
+        f'after:{date_str} before:{next_day_str}'
     )
 
     return query
+
+
+# Backward compatibility alias
+def build_today_query():
+    """Build Gmail search query for today's date + payment phrases.
+
+    DEPRECATED: Use build_date_query() instead.
+    """
+    return build_date_query(None)
 
 
 def get_message_header(headers, name):
@@ -133,10 +151,19 @@ def get_message_body(service, message_id):
     return body_text
 
 
-def fetch_todays_messages(service):
-    """Fetch all messages matching today's payment query."""
-    query = build_today_query()
-    print(f"Using query: {query}")
+def fetch_messages_for_date(service, target_date=None):
+    """Fetch all messages matching payment query for specific date.
+
+    Args:
+        service: Gmail API service
+        target_date: datetime.date object. If None, uses today.
+
+    Returns:
+        List of message objects
+    """
+    query = build_date_query(target_date)
+    date_display = target_date.strftime("%Y-%m-%d") if target_date else "today"
+    print(f"Fetching messages for {date_display}: {query}")
 
     result = service.users().messages().list(
         userId="me",
@@ -145,3 +172,12 @@ def fetch_todays_messages(service):
 
     messages = result.get("messages", [])
     return messages
+
+
+# Backward compatibility alias
+def fetch_todays_messages(service):
+    """Fetch all messages matching today's payment query.
+
+    DEPRECATED: Use fetch_messages_for_date() instead.
+    """
+    return fetch_messages_for_date(service, None)
