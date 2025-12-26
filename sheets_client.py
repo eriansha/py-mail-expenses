@@ -27,8 +27,13 @@ def get_sheets_service():
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
+            try:
+                creds.refresh(Request())
+            except Exception as e:
+                print(f"Token refresh failed ({e}), initiating new OAuth flow...")
+                creds = None  # Force new OAuth flow
+
+        if not creds:
             if not os.path.exists(SHEETS_CREDENTIALS_PATH):
                 raise FileNotFoundError(
                     f"Sheets credentials not found at {SHEETS_CREDENTIALS_PATH}. "
