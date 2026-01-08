@@ -145,7 +145,7 @@ def write_transactions(service, transactions):
         result = service.spreadsheets().values().update(
             spreadsheetId=spreadsheet_id,
             range=range_name,
-            valueInputOption='RAW',  # RAW to preserve numeric values
+            valueInputOption='USER_ENTERED',  # Let Sheets parse dates and numbers
             body=body
         ).execute()
 
