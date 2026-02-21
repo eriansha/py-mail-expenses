@@ -45,14 +45,20 @@ If you cannot find the amount or remark, use null for that field.
 
     try:
         message = claude_client.messages.create(
-            model="claude-3-5-haiku-20241022",
+            model="claude-haiku-4-5-20251001",
             max_tokens=500,
             messages=[
                 {"role": "user", "content": prompt}
             ]
         )
 
-        response_text = message.content[0].text
+        response_text = message.content[0].text.strip()
+
+        # Strip markdown code block wrapper if present
+        if response_text.startswith("```"):
+            # Remove first line (```json or ```) and last line (```)
+            lines = response_text.split("\n")
+            response_text = "\n".join(lines[1:-1]).strip()
 
         # Parse JSON response
         transaction_data = json.loads(response_text)
